@@ -13,8 +13,8 @@ return new class extends Migration
     {
     Schema::create('users', function (Blueprint $table) {
     $table->id();
-    $table->string('nama', 100);
     $table->string('username', 50)->nullable()->unique();
+    $table->enum('role', ['pelanggan', 'manajer', 'kasir']);
     $table->string('no_hp', 20)->nullable()->unique();
     $table->string('password');
     $table->boolean('must_change_password')->default(false);

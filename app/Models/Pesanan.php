@@ -36,10 +36,10 @@ class Pesanan extends Model
 
     public function hitungTotal(): void
     {
-        $subtotal = (float) $this->detail()->sum('subtotal');
-        $biayaLayanan = $subtotal * 0.05;
-        $pajak = ($subtotal + $biayaLayanan) * 0.10;
-        $total = $subtotal + $biayaLayanan + $pajak;
+        $subtotal = round((float) $this->detail()->sum('subtotal'), 2);
+        $biayaLayanan = round($subtotal * 0.05, 2);
+        $pajak = round(($subtotal + $biayaLayanan) * 0.10, 2);
+        $total = round($subtotal + $biayaLayanan + $pajak, 2);
 
         $this->update([
             'subtotal' => $subtotal,

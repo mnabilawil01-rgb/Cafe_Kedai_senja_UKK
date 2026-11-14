@@ -2,31 +2,51 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Database\Factories\UserFactory;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Hidden;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Models\Contracts\HasName;
+use Filament\Panel;
 use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable
+class User extends Authenticatable implements FilamentUser, HasName
 {
-    /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    protected $fillable = [
+        'username', 'no_hp', 'password', 'role', 'must_change_password',
+    ];
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
+    protected $hidden = ['password', 'remember_token'];
+
     protected function casts(): array
     {
         return [
-            'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'must_change_password' => 'boolean',
         ];
+    }
+
+    public function getFilamentName(): string
+    {
+        return $this->username ?? $this->no_hp ?? '';
+    }
+
+    // Satu panel ('admin'): hanya manajer dan kasir yang boleh masuk.
+    // Pembatasan menu per peran ada di tiap Resource (canViewAny).
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return in_array($this->role, ['manajer', 'kasir']);
+    }
+
+    public function pesananSebagaiKasir()
+    {
+        return $this->hasMany(Pesanan::class, 'kasir_id');
+    }
+
+    public function pesananSebagaiPelanggan()
+    {
+        return $this->hasMany(Pesanan::class, 'pelanggan_id');
+    }
+
+    public function stokMasuk()
+    {
+        return $this->hasMany(StokMasuk::class);
     }
 }
