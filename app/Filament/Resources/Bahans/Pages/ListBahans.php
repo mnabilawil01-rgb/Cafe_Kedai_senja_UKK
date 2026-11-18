@@ -4,7 +4,6 @@ namespace App\Filament\Resources\Bahans\Pages;
 
 use App\Filament\Resources\Bahans\BahanResource;
 use App\Models\Bahan;
-use App\Services\ImportDataAwal;
 use Carbon\Carbon;
 use Filament\Forms\Components\FileUpload;
 use Filament\Actions\Action;
@@ -12,6 +11,7 @@ use Filament\Actions\CreateAction;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class ListBahans extends ListRecords
 {
@@ -22,26 +22,83 @@ class ListBahans extends ListRecords
         return [
             CreateAction::make(),
 
-            Action::make('imporCsv')
-    ->label('Impor CSV Bahan')
-    ->visible(fn () => auth()->user()?->role === 'manajer')
-    ->modalHeading('Impor CSV Bahan')
-    ->modalSubmitActionLabel('Impor')
-    ->schema([
-        FileUpload::make('berkas')
-            ->label('Drag & drop file bahan.csv, atau pilih file')
-            ->required()
-            ->disk('local')
-            ->directory('impor')
-            ->acceptedFileTypes(['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel']),
-    ])
-    ->action(fn (array $data) => ImportDataAwal::jalankan('bahan', $data['berkas'])),
+                        Action::make('imporCsv')
+                ->label('Impor CSV Bahan')
+                ->visible(fn () => auth()->user()?->role === 'manajer')
+                ->modalHeading('Impor CSV Bahan')
+                ->modalSubmitActionLabel('Impor')
+                ->schema([
+                    FileUpload::make('berkas')
+                        ->label('Drag & drop file bahan.csv, atau pilih file')
+                        ->required()
+                        ->disk('local')
+                        ->directory('impor')
+                        ->acceptedFileTypes(['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel']),
+                ])
+                ->action(fn (array $data) => $this->imporBahan($data['berkas'])),
 
             Action::make('tarikSupplier')
                 ->label('Update Harga API')
                 ->color('info')
                 ->action(fn () => $this->perbaruiHargaSupplier()),
         ];
+    }
+        // Impor bahan.csv: satuan diseragamkan (kg jadi g, liter jadi ml), baris tidak valid atau nama ganda dilewati
+    private function imporBahan(string $berkas): void
+    {
+        $baris = Bahan::bacaCsv($berkas);
+
+        if (! isset($baris[0]['nama_bahan'], $baris[0]['satuan'], $baris[0]['stok_awal'], $baris[0]['harga_per_satuan'])) {
+            Notification::make()->title('Impor gagal: kolom CSV tidak sesuai')->danger()->send();
+            return;
+        }
+
+        // nama yang sudah ada (huruf besar/kecil dan spasi tidak berpengaruh)
+        $sudah = Bahan::pluck('nama_bahan')->map(fn ($n) => Bahan::kunci($n))->all();
+        $masuk = 0;
+        $dilewati = 0;
+
+        foreach ($baris as $no => $d) {
+            $nama = Bahan::rapikanNama($d['nama_bahan']);
+            $satuan = strtolower($d['satuan']);
+
+            if ($nama == '' || ! in_array($satuan, ['kg', 'g', 'liter', 'ml', 'pcs'])
+                || ! is_numeric($d['stok_awal']) || ! is_numeric($d['harga_per_satuan'])) {
+                Log::warning('bahan.csv baris ' . ($no + 2) . ': data tidak valid');
+                $dilewati++;
+                continue;
+            }
+
+            if (in_array(Bahan::kunci($nama), $sudah)) {
+                Log::warning('bahan.csv baris ' . ($no + 2) . ": nama ganda ($nama)");
+                $dilewati++;
+                continue;
+            }
+
+            // kg jadi g, liter jadi ml (stok dikali 1000, harga dibagi 1000)
+            $pengali = 1;
+            if ($satuan == 'kg') {
+                $satuan = 'g';
+                $pengali = 1000;
+            }
+            if ($satuan == 'liter') {
+                $satuan = 'ml';
+                $pengali = 1000;
+            }
+
+            Bahan::create([
+                'nama_bahan' => $nama,
+                'satuan' => $satuan,
+                'stok' => $d['stok_awal'] * $pengali,
+                'stok_minimum' => 0,
+                'harga_per_satuan' => $d['harga_per_satuan'] / $pengali,
+            ]);
+
+            $sudah[] = Bahan::kunci($nama);
+            $masuk++;
+        }
+
+        Notification::make()->title("Impor selesai: $masuk bahan masuk, $dilewati dilewati")->success()->send();
     }
 
     // Alamat dan API key dari .env lewat config/services.php.

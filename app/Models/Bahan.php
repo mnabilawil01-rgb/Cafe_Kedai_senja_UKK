@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class Bahan extends Model
 {
@@ -42,6 +43,28 @@ class Bahan extends Model
         $nama = mb_strtolower(self::rapikanNama($nama));
 
         return trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', $nama));
+    }
+        // Membaca file CSV yang baru diunggah (tombol Impor CSV) menjadi daftar baris:
+    // [ ['nama_bahan' => 'Gula', 'satuan' => 'kg', ...], ... ]. Berkas sementara dihapus sesudah dibaca.
+    public static function bacaCsv(string $berkas): array
+    {
+        $handle = fopen(Storage::disk('local')->path($berkas), 'r');
+
+        $header = fgetcsv($handle, 0, ',', '"', '');
+        $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', $header[0]);   // buang tanda BOM di awal file
+        $header = array_map(fn ($h) => strtolower(trim($h)), $header);
+
+        $hasil = [];
+        while (($baris = fgetcsv($handle, 0, ',', '"', '')) !== false) {
+            if (count($baris) == count($header)) {   // lewati baris kosong atau rusak
+                $hasil[] = array_combine($header, array_map('trim', $baris));
+            }
+        }
+
+        fclose($handle);
+        Storage::disk('local')->delete($berkas);
+
+        return $hasil;
     }
 
     // Bahan menipis: stok sama dengan atau kurang dari batas minimum.

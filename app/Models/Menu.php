@@ -9,7 +9,7 @@ class Menu extends Model
     protected $table = 'menu';
     public $timestamps = false;
 
-    protected $fillable = ['nama_menu', 'kategori', 'harga', 'status_aktif'];
+    protected $fillable = ['kode','nama_menu', 'kategori', 'harga', 'status_aktif'];
 
     protected function casts(): array
     {
