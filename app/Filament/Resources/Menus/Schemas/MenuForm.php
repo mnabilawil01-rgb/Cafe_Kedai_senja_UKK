@@ -10,17 +10,25 @@ class MenuForm
 {
     public static function configure(Schema $schema): Schema
     {
-        return $schema
-            ->components([
-                TextInput::make('nama_menu')
-                    ->required(),
-                TextInput::make('kategori')
-                    ->required(),
-                TextInput::make('harga')
-                    ->required()
-                    ->numeric(),
-                Toggle::make('status_aktif')
-                    ->required(),
-            ]);
+        return $schema->components([
+            TextInput::make('nama_menu')
+                ->label('Nama Menu')
+                ->required()
+                ->unique(ignoreRecord: true),
+
+            TextInput::make('kategori')
+                ->label('Kategori')
+                ->required(),
+
+            TextInput::make('harga')
+                ->label('Harga Jual')
+                ->numeric()
+                ->prefix('Rp')
+                ->required(),
+
+            Toggle::make('status_aktif')
+                ->label('Status Aktif')
+                ->default(true),
+        ]);
     }
 }

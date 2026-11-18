@@ -3,7 +3,7 @@
 namespace App\Filament\Resources\StokMasuks\Pages;
 
 use App\Filament\Resources\StokMasuks\StokMasukResource;
-use Filament\Actions\DeleteAction;
+use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
 
 class EditStokMasuk extends EditRecord
@@ -13,7 +13,7 @@ class EditStokMasuk extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make(),
+            Actions\DeleteAction::make(),
         ];
     }
 }
