@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 
 class Bahan extends Model
@@ -15,7 +16,38 @@ class Bahan extends Model
 
     protected function casts(): array
     {
-        return ['harga_diperbarui_pada' => 'datetime'];
+        return [
+            'stok' => 'float',
+            'stok_minimum' => 'float',
+            'harga_per_satuan' => 'float',
+            'harga_diperbarui_pada' => 'datetime',
+        ];
+    }
+
+    // Spasi di awal/akhir dibuang setiap kali nama disimpan (form, impor, apa pun).
+    protected function namaBahan(): Attribute
+    {
+        return Attribute::set(fn (string $nilai) => Bahan::rapikanNama($nilai));
+    }
+
+    /** Spasi di awal/akhir dibuang, spasi ganda di tengah dijadikan satu. */
+    public static function rapikanNama(?string $nama): string
+    {
+        return trim((string) preg_replace('/\s+/u', ' ', (string) $nama));
+    }
+
+    /** Kunci pembanding nama: huruf kecil, tanda baca dibuang. "Susu  UHT " dan "susu uht" sama. */
+    public static function kunci(?string $nama): string
+    {
+        $nama = mb_strtolower(self::rapikanNama($nama));
+
+        return trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', $nama));
+    }
+
+    // Bahan menipis: stok sama dengan atau kurang dari batas minimum.
+    public function scopeMenipis($query)
+    {
+        return $query->whereColumn('stok', '<=', 'stok_minimum');
     }
 
     public function resep()

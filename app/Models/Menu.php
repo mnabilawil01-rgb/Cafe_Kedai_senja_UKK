@@ -13,7 +13,10 @@ class Menu extends Model
 
     protected function casts(): array
     {
-        return ['status_aktif' => 'boolean'];
+        return [
+            'harga' => 'float',
+            'status_aktif' => 'boolean',
+        ];
     }
 
     public function resep()
@@ -26,15 +29,34 @@ class Menu extends Model
         return $this->hasMany(DetailPesanan::class);
     }
 
-    public function hitungHpp(): float
+    // Status menu: Tersedia / Habis / Nonaktif / Belum ada resep (dihitung dari stok saat ini)
+    public function statusStok(): string
     {
-        return (float) $this->resep->sum(function ($r) {
-            return ($r->jumlah_bahan ?? 0) * ($r->bahan?->harga_per_satuan ?? 0);
-        });
+        if (! $this->status_aktif) {
+            return 'Nonaktif';
+        }
+        if ($this->resep->isEmpty()) {
+            return 'Belum ada resep';
+        }
+        foreach ($this->resep as$r) {
+            if (round($r->bahan->stok, 2) < round($r->jumlah_bahan, 2)) {
+                return 'Habis';
+            }
+        }
+
+        return 'Tersedia';
     }
 
-    public function hitungMargin(): float
+    // --- DITAMBAHKAN: Hitung HPP menggunakan relasi resep() milikmu ---
+    public function hpp(): float
     {
-        return (float) ($this->harga - $this->hitungHpp());
+        $totalHpp = 0;
+
+        foreach ($this->resep as$r) {
+            if ($r->bahan) {$totalHpp += ($r->jumlah_bahan * $r->bahan->harga_per_satuan);
+            }
+        }
+
+        return round($totalHpp, 2);
     }
 }

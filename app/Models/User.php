@@ -5,10 +5,13 @@ namespace App\Models;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Models\Contracts\HasName;
 use Filament\Panel;
+use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
 class User extends Authenticatable implements FilamentUser, HasName
 {
+    use HasApiTokens;
+
     protected $fillable = [
         'username', 'no_hp', 'password', 'role', 'must_change_password',
     ];
