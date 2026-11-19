@@ -16,7 +16,7 @@
             <div>
                 <label>Password baru (minimal 8 karakter)</label>
                 <input type="password" wire:model="passwordBaru">
-                @error('passwordBaru') <div class="galat">{{ $message }}</div> @enderror
+                @error('passwordBaru') <div class="gas
             </div>
 
             <div>

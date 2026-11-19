@@ -2,6 +2,5 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+// Tampilan web hanya panel Filament (Kasir dan Manajer).
+Route::redirect('/', '/admin');
