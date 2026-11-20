@@ -36,19 +36,20 @@ class Pesanan extends Model
         return $this->hasMany(DetailPesanan::class);
     }
 
-    // Membuat pesanan. Kalau ditolak, melempar Exception berisi alasannya.
+    // Membuat pesanan.
     public static function buat(array $items, int $noMeja, string $metode, ?int $kasirId = null, ?int $pelangganId = null): self
     {
         if ($noMeja < 1 || $noMeja > 10) {
             throw new Exception('Nomor meja harus 1 sampai 10.');
         }
-        if (! in_array($metode, ['Tunai', 'QRIS'], true)) {
+        if ($metode != 'Tunai' && $metode != 'QRIS') {
             throw new Exception('Metode bayar harus Tunai atau QRIS.');
         }
-        if (empty($items)) {
+        if (count($items) == 0) {
             throw new Exception('Pesanan harus berisi minimal 1 item.');
         }
 
+        // Semua proses di transaksi
         return DB::transaction(function () use ($items, $noMeja, $metode, $kasirId, $pelangganId) {
 
             // Pelanggan hanya boleh punya satu pesanan berstatus Baru
@@ -57,11 +58,11 @@ class Pesanan extends Model
             }
 
             $subtotal = 0;
-            $kebutuhan = [];   // bahan_id => total takaran yang dibutuhkan (semua item digabung)
-            $baris = [];       // isi detail pesanan
+            $kebutuhan = [];   // bahan_id => total bahan yang dibutuhkan (semua item digabung)
+            $detail = [];
 
             foreach ($items as $item) {
-                $menu = Menu::with('resep')->find($item['menu_id'] ?? null);
+                $menu = Menu::with('resep')->find($item['menu_id'] ?? 0);
                 $jumlah = (int) ($item['jumlah'] ?? 0);
 
                 if (! $menu || ! $menu->status_aktif) {
@@ -74,12 +75,12 @@ class Pesanan extends Model
                     throw new Exception('Jumlah minimal 1.');
                 }
 
-                foreach ($menu->resep as $r) {
-                    $kebutuhan[$r->bahan_id] = ($kebutuhan[$r->bahan_id] ?? 0) + $r->jumlah_bahan * $jumlah;
+                foreach ($menu->resep as $resep) {
+                    $kebutuhan[$resep->bahan_id] = ($kebutuhan[$resep->bahan_id] ?? 0) + $resep->jumlah_bahan * $jumlah;
                 }
 
                 $subtotal += $menu->harga * $jumlah;
-                $baris[] = [
+                $detail[] = [
                     'menu_id' => $menu->id,
                     'jumlah' => $jumlah,
                     'harga_satuan' => $menu->harga,   // harga saat ini, supaya struk lama tidak berubah
@@ -87,16 +88,15 @@ class Pesanan extends Model
                 ];
             }
 
-            // Cek stok. Baris bahan dikunci supaya dua pesanan bersamaan tidak sama-sama lolos.
-            $bahanAda = Bahan::whereIn('id', array_keys($kebutuhan))->lockForUpdate()->get()->keyBy('id');
+            // Cek stok bahan
             $kurang = [];
             foreach ($kebutuhan as $bahanId => $butuh) {
-                $bahan = $bahanAda[$bahanId];
+                $bahan = Bahan::find($bahanId);
                 if (round($bahan->stok, 2) < round($butuh, 2)) {
-                    $kurang[] = "{$bahan->nama_bahan} (butuh " . self::angka($butuh) . " {$bahan->satuan}, ada " . self::angka($bahan->stok) . ')';
+                    $kurang[] = $bahan->nama_bahan . ' (butuh ' . (float) $butuh . ' ' . $bahan->satuan . ', ada ' . (float) $bahan->stok . ')';
                 }
             }
-            if ($kurang) {
+            if (count($kurang) > 0) {
                 throw new Exception('Stok kurang: ' . implode(', ', $kurang));
             }
 
@@ -117,67 +117,46 @@ class Pesanan extends Model
                 'total' => $subtotal + $service + $pajak,
             ]);
 
-            $pesanan->detail()->createMany($baris);
+            $pesanan->detail()->createMany($detail);
 
             // Potong stok
             foreach ($kebutuhan as $bahanId => $butuh) {
-                Bahan::whereKey($bahanId)->decrement('stok', $butuh);
+                Bahan::where('id', $bahanId)->decrement('stok', $butuh);
             }
 
             return $pesanan;
         });
     }
 
-    // Baru -> Diproses
-    public function proses(): void
+    // Baru -> Diproses -> Selesai. Hanya maju satu langkah.
+    public function majukanStatus(): void
     {
-        $this->ubahStatus('Baru', 'Diproses');
+        $this->refresh();   // baca status terbaru dari database (tampilan bisa sudah usang)
+
+        if ($this->status == 'Baru') {
+            $this->update(['status' => 'Diproses']);
+        } elseif ($this->status == 'Diproses') {
+            $this->update(['status' => 'Selesai']);
+        }
     }
 
-    // Diproses -> Selesai
-    public function selesai(): void
-    {
-        $this->ubahStatus('Diproses', 'Selesai');
-    }
-
-    // Hanya saat Baru. Bahan dikembalikan ke stok sesuai resep x jumlah porsi.
+    // Hanya saat status Baru. Bahan dikembalikan ke stok sesuai resep x jumlah.
     public function batalkan(): void
     {
+        $this->refresh();
+
+        if ($this->status != 'Baru') {
+            return;
+        }
+
         DB::transaction(function () {
-            $pesanan = self::lockForUpdate()->findOrFail($this->id);
-
-            if ($pesanan->status !== 'Baru') {
-                throw new Exception("Pesanan hanya bisa dibatalkan saat berstatus Baru (sekarang: {$pesanan->status}).");
-            }
-
-            foreach ($pesanan->detail()->with('menu.resep')->get() as $item) {
-                foreach ($item->menu->resep as $r) {
-                    Bahan::whereKey($r->bahan_id)->increment('stok', $r->jumlah_bahan * $item->jumlah);
+            foreach ($this->detail as $baris) {
+                foreach ($baris->menu->resep as $resep) {
+                    $resep->bahan->increment('stok', $resep->jumlah_bahan * $baris->jumlah);
                 }
             }
 
-            $pesanan->update(['status' => 'Dibatalkan']);
-            $this->status = 'Dibatalkan';
+            $this->update(['status' => 'Dibatalkan']);
         });
-    }
-
-    // Status hanya boleh maju satu langkah, dan dicek ulang di database (bukan dari tampilan yang mungkin sudah usang).
-    private function ubahStatus(string $dari, string $ke): void
-    {
-        DB::transaction(function () use ($dari, $ke) {
-            $pesanan = self::lockForUpdate()->findOrFail($this->id);
-
-            if ($pesanan->status !== $dari) {
-                throw new Exception("Status pesanan harus {$dari} (sekarang: {$pesanan->status}).");
-            }
-
-            $pesanan->update(['status' => $ke]);
-            $this->status = $ke;
-        });
-    }
-
-    private static function angka(float $nilai): string
-    {
-        return rtrim(rtrim(number_format($nilai, 2, '.', ''), '0'), '.');
     }
 }

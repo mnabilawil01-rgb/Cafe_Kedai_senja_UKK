@@ -25,27 +25,26 @@ class Bahan extends Model
         ];
     }
 
-    // Spasi di awal/akhir dibuang setiap kali nama disimpan (form, impor, apa pun).
+    // Spasi di awal/akhir dibuang setiap nama disimpan
     protected function namaBahan(): Attribute
     {
         return Attribute::set(fn (string $nilai) => Bahan::rapikanNama($nilai));
     }
 
-    /** Spasi di awal/akhir dibuang, spasi ganda di tengah dijadikan satu. */
+    //* Spasi di awal/akhir dibuang.
     public static function rapikanNama(?string $nama): string
     {
         return trim((string) preg_replace('/\s+/u', ' ', (string) $nama));
     }
 
-    /** Kunci pembanding nama: huruf kecil, tanda baca dibuang. "Susu  UHT " dan "susu uht" sama. */
+    //huruf kecil, tanda baca dibuang. "Susu  UHT " dan "susu uht"
     public static function kunci(?string $nama): string
     {
         $nama = mb_strtolower(self::rapikanNama($nama));
 
         return trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', $nama));
     }
-        // Membaca file CSV yang baru diunggah (tombol Impor CSV) menjadi daftar baris:
-    // [ ['nama_bahan' => 'Gula', 'satuan' => 'kg', ...], ... ]. Berkas sementara dihapus sesudah dibaca.
+   //membaca file si csv
     public static function bacaCsv(string $berkas): array
     {
         $handle = fopen(Storage::disk('local')->path($berkas), 'r');
@@ -67,7 +66,7 @@ class Bahan extends Model
         return $hasil;
     }
 
-    // Bahan menipis: stok sama dengan atau kurang dari batas minimum.
+    // Bahan menipis
     public function scopeMenipis($query)
     {
         return $query->whereColumn('stok', '<=', 'stok_minimum');

@@ -7,10 +7,6 @@ use App\Filament\Resources\Pesanans\Pages\ListPesanans;
 use App\Filament\Resources\Pesanans\Pages\ViewPesanan;
 use App\Models\Menu;
 use App\Models\Pesanan;
-use BackedEnum;
-use Closure;
-use Exception;
-use Illuminate\Database\Eloquent\Model;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Repeater;
@@ -18,7 +14,6 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
-use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -28,8 +23,7 @@ class PesananResource extends Resource
 {
     protected static ?string $model = Pesanan::class;
 
-    protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-shopping-cart';
-
+    // Pesanan hanya untuk kasir. Manajer tidak membuat pesanan.
     public static function canViewAny(): bool
     {
         return auth()->user()?->role === 'kasir';
@@ -40,7 +34,7 @@ class PesananResource extends Resource
         return auth()->user()?->role === 'kasir';
     }
 
-    // Form buat pesanan. Kasir hanya memilih menu, jumlah, meja, dan metode bayar.
+    // Form: kasir hanya memilih menu, jumlah, meja, dan metode bayar.
     // Kasir, tanggal, status, subtotal, service, pajak, dan total diisi sistem.
     public static function form(Schema $schema): Schema
     {
@@ -50,14 +44,10 @@ class PesananResource extends Resource
                 ->schema([
                     Select::make('menu_id')
                         ->label('Menu')
-                        // Hanya menu aktif, punya resep, dan bahannya cukup untuk 1 porsi.
-                        ->options(fn () => Menu::with('resep.bahan')
-                            ->where('status_aktif', true)
-                            ->orderBy('nama_menu')
-                            ->get()
-                            ->filter(fn (Menu $menu) => $menu->statusStok() === 'Tersedia')
+                        // hanya menu yang bisa dipesan (aktif, punya resep, bahan cukup)
+                        ->options(fn () => Menu::with('resep.bahan')->get()
+                            ->filter(fn ($menu) => $menu->statusStok() == 'Tersedia')
                             ->pluck('nama_menu', 'id'))
-                        ->searchable()
                         ->required(),
                     TextInput::make('jumlah')->numeric()->integer()->minValue(1)->default(1)->required(),
                 ])
@@ -76,7 +66,7 @@ class PesananResource extends Resource
         ]);
     }
 
-    // Struk (angka diambil dari yang tersimpan saat pesanan dibuat, bukan dihitung ulang dari harga menu sekarang)
+    // Struk (angka diambil dari yang tersimpan saat pesanan dibuat)
     public static function infolist(Schema $schema): Schema
     {
         return $schema->components([
@@ -102,7 +92,7 @@ class PesananResource extends Resource
         ]);
     }
 
-    // Daftar pesanan. Status diubah lewat tombol satu langkah (tidak boleh loncat), bukan dipilih bebas.
+    // Daftar pesanan. Status diubah lewat tombol (satu langkah), bukan dipilih bebas.
     public static function table(Table $table): Table
     {
         return $table
@@ -124,40 +114,21 @@ class PesananResource extends Resource
             ->recordActions([
                 ViewAction::make()->label('Struk'),
 
-                Action::make('proses')
-                    ->label('Proses')
-                    ->visible(fn (Pesanan $record) => $record->status === 'Baru')
+                // Baru -> Diproses -> Selesai (labelnya berubah sesuai status)
+                Action::make('lanjut')
+                    ->label(fn (Pesanan $record) => $record->status == 'Baru' ? 'Proses' : 'Selesai')
+                    ->visible(fn (Pesanan $record) => in_array($record->status, ['Baru', 'Diproses']))
                     ->requiresConfirmation()
-                    ->action(fn (Pesanan $record) => self::jalankan(fn () => $record->proses())),
+                    ->action(fn (Pesanan $record) => $record->majukanStatus()),
 
-                Action::make('selesai')
-                    ->label('Selesai')
-                    ->color('success')
-                    ->visible(fn (Pesanan $record) => $record->status === 'Diproses')
-                    ->requiresConfirmation()
-                    ->action(fn (Pesanan $record) => self::jalankan(fn () => $record->selesai())),
-
+                // Hanya saat Baru
                 Action::make('batal')
                     ->label('Batalkan')
                     ->color('danger')
-                    ->visible(fn (Pesanan $record) => $record->status === 'Baru')
+                    ->visible(fn (Pesanan $record) => $record->status == 'Baru')
                     ->requiresConfirmation()
-                    ->action(fn (Pesanan $record) => self::jalankan(fn () => $record->batalkan())),
+                    ->action(fn (Pesanan $record) => $record->batalkan()),
             ]);
-    }
-
-    // Aturan status dicek di model; kalau ditolak (mis. status sudah berubah di tab lain), tampilkan alasannya.
-    private static function jalankan(Closure $aksi): void
-    {
-        try {
-            $aksi();
-        } catch (Exception $e) {
-            Notification::make()
-                ->title('Aksi ditolak')
-                ->body($e->getMessage())
-                ->danger()
-                ->send();
-        }
     }
 
     public static function getPages(): array

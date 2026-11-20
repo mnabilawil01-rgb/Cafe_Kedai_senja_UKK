@@ -39,8 +39,7 @@ class ListReseps extends ListRecords
         ];
     }
 
-    // Impor resep.csv. Impor bahan dan menu dulu. Nama bahan salah ketik dicocokkan,
-    // bahan yang tidak terdaftar dilewati.
+    // Impor resep.csv. 
     private function imporResep(string $berkas): void
     {
         $baris = Bahan::bacaCsv($berkas);
@@ -84,25 +83,21 @@ class ListReseps extends ListRecords
         Notification::make()->title("Impor selesai: $masuk resep masuk, $dilewati dilewati")->success()->send();
     }
 
-    // Mencari bahan yang namanya PALING MIRIP (menangani salah ketik).
-    // levenshtein() = jumlah huruf yang berbeda. Nama pendek boleh beda 1 huruf, nama panjang 2 huruf.
-    // Kalau terlalu berbeda, dianggap bahan tidak terdaftar.
-    private function cariBahan(string $nama, $semuaBahan): ?Bahan
-    {
-        $terdekat = null;
-        $selisihTerkecil = 99;
+    // Mencari bahan yang namanya paling mirip
+private function cariBahan(string $nama, $semuaBahan): ?Bahan
+{
+    $terbaik = null;
+    $persenTertinggi = 0;
 
-        foreach ($semuaBahan as $bahan) {
-            $selisih = levenshtein(Bahan::kunci($nama), Bahan::kunci($bahan->nama_bahan));
+    foreach ($semuaBahan as $bahan) {
+        similar_text(Bahan::kunci($nama), Bahan::kunci($bahan->nama_bahan), $persen);
 
-            if ($selisih < $selisihTerkecil) {
-                $selisihTerkecil = $selisih;
-                $terdekat = $bahan;
-            }
+        if ($persen > $persenTertinggi) {
+            $persenTertinggi = $persen;
+            $terbaik = $bahan;
         }
-
-        $batas = strlen($nama) > 10 ? 2 : 1;
-
-        return $selisihTerkecil <= $batas ? $terdekat : null;
     }
+
+    return $persenTertinggi >= 85 ? $terbaik : null;
+}
 }

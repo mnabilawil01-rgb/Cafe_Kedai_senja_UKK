@@ -69,7 +69,7 @@ class MenuResource extends Resource
                     })
                     ->getStateUsing(fn (Menu $record) => $record->statusStok()),
 
-                // HPP dan margin: hanya manajer (kasir tidak boleh melihat)
+                // HPP dan margin
                 Tables\Columns\TextColumn::make('hpp_nilai')
                     ->label('HPP')
                     ->money('IDR')

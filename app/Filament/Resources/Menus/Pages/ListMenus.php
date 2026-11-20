@@ -39,7 +39,7 @@ class ListMenus extends ListRecords
         ];
     }
 
-    // Impor menu.csv. Kode menu (MNU-001) disimpan supaya resep.csv bisa menemukan menunya.
+    // Impor menu.csv
     private function imporMenu(string $berkas): void
     {
         $baris = Bahan::bacaCsv($berkas);

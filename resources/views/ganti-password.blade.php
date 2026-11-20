@@ -2,7 +2,7 @@
     <style>
         .form-password { max-width: 420px; display: flex; flex-direction: column; gap: 14px; }
         .form-password input { width: 100%; border: 1px solid #aaa; border-radius: 6px; padding: 6px 10px; background: transparent; }
-        .galat { color: red; font-size: 14px; }
+        .pesan-error { color: red; font-size: 14px; }
     </style>
 
     <x-filament::section heading="Ganti Password">
@@ -10,13 +10,13 @@
             <div>
                 <label>Password lama</label>
                 <input type="password" wire:model="passwordLama">
-                @error('passwordLama') <div class="galat">{{ $message }}</div> @enderror
+                @error('passwordLama') <div class="pesan-error">{{ $message }}</div> @enderror
             </div>
 
             <div>
                 <label>Password baru (minimal 8 karakter)</label>
                 <input type="password" wire:model="passwordBaru">
-                @error('passwordBaru') <div class="gas
+                @error('passwordBaru') <div class="pesan-error">{{ $message }}</div> @enderror
             </div>
 
             <div>

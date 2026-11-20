@@ -29,7 +29,7 @@ class Menu extends Model
         return $this->hasMany(DetailPesanan::class);
     }
 
-    // Status menu: Tersedia / Habis / Nonaktif / Belum ada resep (dihitung dari stok saat ini)
+    // Status menu
     public function statusStok(): string
     {
         if (! $this->status_aktif) {
@@ -47,7 +47,7 @@ class Menu extends Model
         return 'Tersedia';
     }
 
-    // --- DITAMBAHKAN: Hitung HPP menggunakan relasi resep() milikmu ---
+    //Hitung HPP 
     public function hpp(): float
     {
         $totalHpp = 0;

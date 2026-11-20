@@ -14,7 +14,6 @@ class ListStokMasuks extends ListRecords
     {
         $actions = [];
 
-        // Tombol Tambah hanya untuk manajer
         if (auth()->user()?->role === 'manajer') {
             $actions[] = Actions\CreateAction::make();
         }

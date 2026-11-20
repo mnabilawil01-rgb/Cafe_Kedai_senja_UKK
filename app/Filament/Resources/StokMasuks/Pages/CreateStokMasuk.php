@@ -15,10 +15,8 @@ class CreateStokMasuk extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
-        // Pencatat = manajer yang sedang login (tidak diisi manual di form)
         $data['user_id'] = auth()->id();
 
-        // Simpan catatan + tambah stok bahan dalam satu transaksi
         return DB::transaction(function () use ($data) {
             $stokMasuk = StokMasuk::create($data);
 
