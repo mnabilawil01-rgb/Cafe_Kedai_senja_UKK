@@ -48,9 +48,9 @@ class GantiPassword extends Page
             return;
         }
 
-        $user->update(['password' => $this->passwordBaru]);   // di-hash otomatis oleh model
+        $user->update(['password' => $this->passwordBaru]);   
 
-        // Supaya sesi yang sedang dipakai tidak ikut keluar setelah password berubah
+        //sesi tidak keluar setelah password berubah
         session()->put('password_hash_web', $user->password);
 
         $this->reset(['passwordLama', 'passwordBaru', 'passwordKonfirmasi']);

@@ -20,11 +20,11 @@ class ListPesanans extends ListRecords
         ];
     }
 
-    // Tab di atas tabel supaya kasir mudah membedakan pesanan
+    //membedakan pesanan
     public function getTabs(): array
     {
         return [
-            // Pesanan yang masih harus dikerjakan (angka = jumlahnya)
+            // Pesanan
             'aktif' => Tab::make('Aktif')
                 ->badge(Pesanan::whereIn('status', ['Baru', 'Diproses'])->count())
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', ['Baru', 'Diproses'])),
@@ -39,7 +39,7 @@ class ListPesanans extends ListRecords
         ];
     }
 
-    // Tab yang terbuka pertama kali
+    //dibuka pertama
     public function getDefaultActiveTab(): string | int | null
     {
         return 'aktif';

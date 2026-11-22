@@ -13,6 +13,7 @@ return new class extends Migration
     {
        Schema::create('pesanan', function (Blueprint $table) {
     $table->id();
+    $table->string('kode_pesanan')->unique();
     $table->foreignId('kasir_id')->nullable()->constrained('users')->onDelete('set null');
     $table->foreignId('pelanggan_id')->nullable()->constrained('users')->onDelete('set null');
     $table->dateTime('tanggal');

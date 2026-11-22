@@ -43,13 +43,13 @@ class ListBahans extends ListRecords
         ];
     }
 
-    // Impor bahan.csv: kg jadi g dan liter jadi ml, baris tidak valid atau nama ganda dilewati
+    //  memeriksa kg jadi g dan liter jadi ml
     private function imporBahan(string $berkas): void
     {
         $baris = Bahan::bacaCsv($berkas);
 
         if (! isset($baris[0]['nama_bahan'], $baris[0]['satuan'], $baris[0]['stok_awal'], $baris[0]['harga_per_satuan'])) {
-            Notification::make()->title('Impor gagal: kolom CSV tidak sesuai')->danger()->send();
+            Notification::make()->title('Impor gagal')->danger()->send();
             return;
         }
 
@@ -69,7 +69,7 @@ class ListBahans extends ListRecords
                 continue;
             }
 
-            // kg jadi g, liter jadi ml (stok dikali 1000, harga dibagi 1000)
+            // mengubah kg jadi g, liter jadi ml 
             $pengali = 1;
             if ($satuan == 'kg' || $satuan == 'liter') {
                 $pengali = 1000;
@@ -91,7 +91,7 @@ class ListBahans extends ListRecords
         Notification::make()->title("Impor selesai: $masuk bahan masuk, $dilewati dilewati")->success()->send();
     }
 
-    // Ambil harga terbaru dari supplier. Kalau gagal, harga lama tetap dipakai.
+    // Ambil harga terbaru dari API. Kalau gagal, harga lama tetap dipakai.
     private function perbaruiHarga(): void
     {
         try {
@@ -99,10 +99,10 @@ class ListBahans extends ListRecords
                 ->timeout(5)
                 ->get(config('services.supplier.url') . '/harga-bahan');
         } catch (\Throwable $e) {
-            $response = null;   // supplier mati / tidak ada koneksi
+            $response = null;   // supplier mati 
         }
 
-        // Supplier mati, API key salah (401), atau galat lain: harga lama tetap dipakai
+        // Supplier mati,harga lama tetap dipakai
         if (! $response || $response->failed()) {
             $terakhir = Bahan::max('harga_diperbarui_pada');
 

@@ -7,8 +7,7 @@
     </style>
 
     <x-filament::section heading="Reset Password Pelanggan">
-        <p>Isi password sementara (minimal 8 karakter), lalu klik Reset pada pelanggan yang lupa password.
-           Pelanggan wajib menggantinya saat login berikutnya.</p>
+        <p>Isi password sementara (minimal 8 karakter), klik Reset pada pelanggan yang lupa password.</p>
 
         <p>
             Cari no HP <input type="text" class="isian" wire:model.live="cari">

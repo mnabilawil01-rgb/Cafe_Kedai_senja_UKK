@@ -8,7 +8,7 @@ use Illuminate\Database\Seeder;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Akun staf. Aman dijalankan berulang (tidak menggandakan akun).
+     * 
      */
     public function run(): void
     {

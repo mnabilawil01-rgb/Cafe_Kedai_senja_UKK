@@ -4,7 +4,10 @@ namespace App\Models;
 
 use Exception;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class Pesanan extends Model
 {
@@ -12,8 +15,17 @@ class Pesanan extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'kasir_id', 'pelanggan_id', 'tanggal', 'no_meja', 'metode_pembayaran',
-        'status', 'subtotal', 'biaya_layanan', 'pajak', 'total',
+        'kasir_id',
+        'pelanggan_id',
+        'kode_pesanan',
+        'tanggal',
+        'no_meja',
+        'metode_pembayaran',
+        'status',
+        'subtotal',
+        'biaya_layanan',
+        'pajak',
+        'total',
     ];
 
     protected function casts(): array
@@ -21,86 +33,92 @@ class Pesanan extends Model
         return ['tanggal' => 'datetime'];
     }
 
-    public function kasir()
+    // Auto-generate Kode Pesanan (Contoh: ABC-123)
+    protected static function booted(): void
+    {
+        static::creating(function ($pesanan) {
+            if (empty($pesanan->kode_pesanan)) {
+                do {
+                    $huruf = strtoupper(Str::random(3));
+                    $angka = str_pad(rand(0, 999), 3, '0', STR_PAD_LEFT);
+                    $kode = $huruf . '-' . $angka;
+                } while (static::where('kode_pesanan', $kode)->exists());
+
+                $pesanan->kode_pesanan = $kode;
+            }
+        });
+    }
+
+    // --- RELASI ---
+    public function kasir(): BelongsTo
     {
         return $this->belongsTo(User::class, 'kasir_id');
     }
 
-    public function pelanggan()
+    public function pelanggan(): BelongsTo
     {
         return $this->belongsTo(User::class, 'pelanggan_id');
     }
 
-    public function detail()
+    public function detail(): HasMany
     {
-        return $this->hasMany(DetailPesanan::class);
+        return $this->hasMany(DetailPesanan::class, 'pesanan_id');
     }
 
-    // Membuat pesanan.
+    public function detailPesanans(): HasMany
+    {
+        return $this->detail();
+    }
+
+    // TRANSAKSI
     public static function buat(array $items, int $noMeja, string $metode, ?int $kasirId = null, ?int $pelangganId = null): self
     {
-        if ($noMeja < 1 || $noMeja > 10) {
-            throw new Exception('Nomor meja harus 1 sampai 10.');
-        }
-        if ($metode != 'Tunai' && $metode != 'QRIS') {
-            throw new Exception('Metode bayar harus Tunai atau QRIS.');
-        }
-        if (count($items) == 0) {
-            throw new Exception('Pesanan harus berisi minimal 1 item.');
-        }
+        if ($noMeja < 1 || $noMeja > 10) throw new Exception('Nomor meja harus 1 sampai 10.');
+        if (!in_array($metode, ['Tunai', 'QRIS'])) throw new Exception('Metode bayar harus Tunai atau QRIS.');
+        if (empty($items)) throw new Exception('Pesanan harus berisi minimal 1 item.');
 
-        // Semua proses di transaksi
         return DB::transaction(function () use ($items, $noMeja, $metode, $kasirId, $pelangganId) {
-
-            // Pelanggan hanya boleh punya satu pesanan berstatus Baru
             if ($pelangganId && self::where('pelanggan_id', $pelangganId)->where('status', 'Baru')->exists()) {
                 throw new Exception('Masih ada pesanan berstatus Baru.');
             }
 
             $subtotal = 0;
-            $kebutuhan = [];   // bahan_id => total bahan yang dibutuhkan (semua item digabung)
+            $kebutuhan = [];
             $detail = [];
 
             foreach ($items as $item) {
                 $menu = Menu::with('resep')->find($item['menu_id'] ?? 0);
                 $jumlah = (int) ($item['jumlah'] ?? 0);
 
-                if (! $menu || ! $menu->status_aktif) {
-                    throw new Exception('Menu tidak ditemukan atau nonaktif.');
-                }
-                if ($menu->resep->isEmpty()) {
-                    throw new Exception("Menu {$menu->nama_menu} belum punya resep.");
-                }
-                if ($jumlah < 1) {
-                    throw new Exception('Jumlah minimal 1.');
-                }
+                if (!$menu || !$menu->status_aktif) throw new Exception('Menu tidak ditemukan atau nonaktif.');
+                if ($menu->resep->isEmpty()) throw new Exception("Menu {$menu->nama_menu} belum punya resep.");
+                if ($jumlah < 1) throw new Exception('Jumlah minimal 1.');
 
                 foreach ($menu->resep as $resep) {
-                    $kebutuhan[$resep->bahan_id] = ($kebutuhan[$resep->bahan_id] ?? 0) + $resep->jumlah_bahan * $jumlah;
+                    $kebutuhan[$resep->bahan_id] = ($kebutuhan[$resep->bahan_id] ?? 0) + ($resep->jumlah_bahan * $jumlah);
                 }
 
-                $subtotal += $menu->harga * $jumlah;
+                $itemSubtotal = $menu->harga * $jumlah;
+                $subtotal += $itemSubtotal;
                 $detail[] = [
                     'menu_id' => $menu->id,
                     'jumlah' => $jumlah,
-                    'harga_satuan' => $menu->harga,   // harga saat ini, supaya struk lama tidak berubah
-                    'subtotal' => $menu->harga * $jumlah,
+                    'harga_satuan' => $menu->harga,
+                    'subtotal' => $itemSubtotal,
                 ];
             }
 
-            // Cek stok bahan
+            // Cek ketersediaan stok bahan baku
             $kurang = [];
             foreach ($kebutuhan as $bahanId => $butuh) {
                 $bahan = Bahan::find($bahanId);
                 if (round($bahan->stok, 2) < round($butuh, 2)) {
-                    $kurang[] = $bahan->nama_bahan . ' (butuh ' . (float) $butuh . ' ' . $bahan->satuan . ', ada ' . (float) $bahan->stok . ')';
+                    $kurang[] = "{$bahan->nama_bahan} (butuh {$butuh} {$bahan->satuan}, ada {$bahan->stok})";
                 }
             }
-            if (count($kurang) > 0) {
-                throw new Exception('Stok kurang: ' . implode(', ', $kurang));
-            }
+            if (!empty($kurang)) throw new Exception('Stok kurang: ' . implode(', ', $kurang));
 
-            // Service 5% dari subtotal, pajak 10% dari (subtotal + service)
+            // Perhitungan Service (5%) & Pajak (10%)
             $service = round($subtotal * 0.05, 2);
             $pajak = round(($subtotal + $service) * 0.10, 2);
 
@@ -119,7 +137,7 @@ class Pesanan extends Model
 
             $pesanan->detail()->createMany($detail);
 
-            // Potong stok
+            // Potong stok bahan baku
             foreach ($kebutuhan as $bahanId => $butuh) {
                 Bahan::where('id', $bahanId)->decrement('stok', $butuh);
             }
@@ -128,26 +146,20 @@ class Pesanan extends Model
         });
     }
 
-    // Baru -> Diproses -> Selesai. Hanya maju satu langkah.
     public function majukanStatus(): void
     {
-        $this->refresh();   // baca status terbaru dari database (tampilan bisa sudah usang)
-
-        if ($this->status == 'Baru') {
+        $this->refresh();
+        if ($this->status === 'Baru') {
             $this->update(['status' => 'Diproses']);
-        } elseif ($this->status == 'Diproses') {
+        } elseif ($this->status === 'Diproses') {
             $this->update(['status' => 'Selesai']);
         }
     }
 
-    // Hanya saat status Baru. Bahan dikembalikan ke stok sesuai resep x jumlah.
     public function batalkan(): void
     {
         $this->refresh();
-
-        if ($this->status != 'Baru') {
-            return;
-        }
+        if ($this->status !== 'Baru') return;
 
         DB::transaction(function () {
             foreach ($this->detail as $baris) {
@@ -155,7 +167,6 @@ class Pesanan extends Model
                     $resep->bahan->increment('stok', $resep->jumlah_bahan * $baris->jumlah);
                 }
             }
-
             $this->update(['status' => 'Dibatalkan']);
         });
     }

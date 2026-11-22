@@ -13,6 +13,7 @@ return new class extends Migration
     {
       Schema::create('menu', function (Blueprint $table) {
     $table->id();
+    $table->string('kode', 20)->nullable()->unique();
     $table->string('nama_menu', 100);
     $table->string('kategori', 50);
     $table->decimal('harga', 12, 2);

@@ -23,6 +23,8 @@ class PesananResource extends Resource
 {
     protected static ?string $model = Pesanan::class;
 
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-book-open';
+
     // Pesanan hanya untuk kasir. Manajer tidak membuat pesanan.
     public static function canViewAny(): bool
     {
@@ -34,39 +36,28 @@ class PesananResource extends Resource
         return auth()->user()?->role === 'kasir';
     }
 
-    // Form: kasir hanya memilih menu, jumlah, meja, dan metode bayar.
-    // Kasir, tanggal, status, subtotal, service, pajak, dan total diisi sistem.
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
             Repeater::make('items')
                 ->label('Item pesanan')
+                ->addActionLabel('+ Tambah Menu Baru')
                 ->schema([
                     Select::make('menu_id')
                         ->label('Menu')
-                        // hanya menu yang bisa dipesan (aktif, punya resep, bahan cukup)
-                        ->options(fn () => Menu::with('resep.bahan')->get()
-                            ->filter(fn ($menu) => $menu->statusStok() == 'Tersedia')
-                            ->pluck('nama_menu', 'id'))
+                        ->options(fn () => Menu::all()->filter(fn ($menu) => $menu->statusStok() == 'Tersedia')->pluck('nama_menu', 'id'))
                         ->required(),
-                    TextInput::make('jumlah')->numeric()->integer()->minValue(1)->default(1)->required(),
+                    TextInput::make('jumlah')->numeric()->minValue(1)->default(1)->required(),
                 ])
                 ->columns(2)
-                ->defaultItems(1)
                 ->minItems(1)
                 ->columnSpanFull(),
-            Select::make('no_meja')
-                ->label('Nomor meja')
-                ->options(array_combine(range(1, 10), range(1, 10)))
-                ->required(),
-            Select::make('metode_pembayaran')
-                ->label('Metode bayar')
-                ->options(['Tunai' => 'Tunai', 'QRIS' => 'QRIS'])
-                ->required(),
+            Select::make('no_meja')->label('Nomor meja')->options(array_combine(range(1, 10), range(1, 10)))->required(),
+            Select::make('metode_pembayaran')->label('Metode bayar')->options(['Tunai' => 'Tunai', 'QRIS' => 'QRIS'])->required(),
         ]);
     }
 
-    // Struk (angka diambil dari yang tersimpan saat pesanan dibuat)
+    // Struk
     public static function infolist(Schema $schema): Schema
     {
         return $schema->components([
@@ -92,13 +83,12 @@ class PesananResource extends Resource
         ]);
     }
 
-    // Daftar pesanan. Status diubah lewat tombol (satu langkah), bukan dipilih bebas.
     public static function table(Table $table): Table
     {
         return $table
             ->columns([
-                TextColumn::make('id')->label('No.')->sortable(),
-                TextColumn::make('tanggal')->dateTime('d M Y H:i')->sortable(),
+                TextColumn::make('id')->label('No.'),
+                TextColumn::make('tanggal')->dateTime('d M Y H:i'),
                 TextColumn::make('no_meja')->label('Meja'),
                 TextColumn::make('status')
                     ->badge()
@@ -111,23 +101,26 @@ class PesananResource extends Resource
                 TextColumn::make('total')->money('IDR', locale: 'id'),
             ])
             ->defaultSort('id', 'desc')
+            ->poll('5s')
             ->recordActions([
                 ViewAction::make()->label('Struk'),
 
-                // Baru -> Diproses -> Selesai (labelnya berubah sesuai status)
-                Action::make('lanjut')
-                    ->label(fn (Pesanan $record) => $record->status == 'Baru' ? 'Proses' : 'Selesai')
-                    ->visible(fn (Pesanan $record) => in_array($record->status, ['Baru', 'Diproses']))
+                Action::make('proses')
+                    ->visible(fn ($record) => $record->status == 'Baru')
                     ->requiresConfirmation()
-                    ->action(fn (Pesanan $record) => $record->majukanStatus()),
+                    ->action(fn ($record) => $record->proses()),
 
-                // Hanya saat Baru
+                Action::make('selesai')
+                    ->visible(fn ($record) => $record->status == 'Diproses')
+                    ->requiresConfirmation()
+                    ->action(fn ($record) => $record->selesai()),
+
                 Action::make('batal')
                     ->label('Batalkan')
                     ->color('danger')
-                    ->visible(fn (Pesanan $record) => $record->status == 'Baru')
+                    ->visible(fn ($record) => $record->status == 'Baru')
                     ->requiresConfirmation()
-                    ->action(fn (Pesanan $record) => $record->batalkan()),
+                    ->action(fn ($record) => $record->batalkan()),
             ]);
     }
 
