@@ -7,7 +7,6 @@ use App\Models\Menu;
 
 class MenuController extends Controller
 {
-    // Daftar menu aktif beserta statusnya. Resep, HPP, dan margin tidak dikirim.
     public function index()
     {
         $daftarMenu = Menu::with('resep.bahan')->where('status_aktif', true)->orderBy('nama_menu')->get();

@@ -39,7 +39,6 @@ class ListMenus extends ListRecords
         ];
     }
 
-    // Impor menu.csv
     private function imporMenu(string $berkas): void
     {
         $baris = Bahan::bacaCsv($berkas);

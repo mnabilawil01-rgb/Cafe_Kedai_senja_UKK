@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Resep extends Model
 {
     protected $table = 'resep';
-    public $timestamps = false;   // tabel resep tidak punya created_at / updated_at
+    public $timestamps = false;   
 
     protected $fillable = [
         'menu_id',

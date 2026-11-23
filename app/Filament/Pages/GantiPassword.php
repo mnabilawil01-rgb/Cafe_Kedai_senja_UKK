@@ -22,7 +22,6 @@ class GantiPassword extends Page
     public string $passwordBaru = '';
     public string $passwordKonfirmasi = '';
 
-    // Kasir dan Manajer boleh mengganti password sendiri
     public static function canAccess(): bool
     {
         return in_array(auth()->user()?->role, ['manajer', 'kasir']);
@@ -50,7 +49,6 @@ class GantiPassword extends Page
 
         $user->update(['password' => $this->passwordBaru]);   
 
-        //sesi tidak keluar setelah password berubah
         session()->put('password_hash_web', $user->password);
 
         $this->reset(['passwordLama', 'passwordBaru', 'passwordKonfirmasi']);

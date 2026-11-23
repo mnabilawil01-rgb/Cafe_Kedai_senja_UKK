@@ -25,7 +25,6 @@ class PesananResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-book-open';
 
-    // Pesanan hanya untuk kasir. Manajer tidak membuat pesanan.
     public static function canViewAny(): bool
     {
         return auth()->user()?->role === 'kasir';
@@ -57,7 +56,6 @@ class PesananResource extends Resource
         ]);
     }
 
-    // Struk
     public static function infolist(Schema $schema): Schema
     {
         return $schema->components([

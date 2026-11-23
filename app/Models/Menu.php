@@ -29,7 +29,6 @@ class Menu extends Model
         return $this->hasMany(DetailPesanan::class);
     }
 
-    // Status menu
     public function statusStok(): string
     {
         if (! $this->status_aktif) {
@@ -47,7 +46,6 @@ class Menu extends Model
         return 'Tersedia';
     }
 
-    //Hitung HPP 
     public function hpp(): float
     {
         $totalHpp = 0;

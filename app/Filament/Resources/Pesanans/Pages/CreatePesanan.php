@@ -26,7 +26,7 @@ class CreatePesanan extends CreateRecord
                 $data['items'],
                 $data['no_meja'],
                 $data['metode_pembayaran'],
-                auth()->id(),   //akun yang sedang login
+                auth()->id(),  
             );
         } catch (Exception $e) {
             Notification::make()

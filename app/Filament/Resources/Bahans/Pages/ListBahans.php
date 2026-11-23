@@ -43,7 +43,6 @@ class ListBahans extends ListRecords
         ];
     }
 
-    //  memeriksa kg jadi g dan liter jadi ml
     private function imporBahan(string $berkas): void
     {
         $baris = Bahan::bacaCsv($berkas);
@@ -69,7 +68,6 @@ class ListBahans extends ListRecords
                 continue;
             }
 
-            // mengubah kg jadi g, liter jadi ml 
             $pengali = 1;
             if ($satuan == 'kg' || $satuan == 'liter') {
                 $pengali = 1000;
@@ -91,7 +89,6 @@ class ListBahans extends ListRecords
         Notification::make()->title("Impor selesai: $masuk bahan masuk, $dilewati dilewati")->success()->send();
     }
 
-    // Ambil harga terbaru dari API. Kalau gagal, harga lama tetap dipakai.
     private function perbaruiHarga(): void
     {
         try {
@@ -99,23 +96,27 @@ class ListBahans extends ListRecords
                 ->timeout(5)
                 ->get(config('services.supplier.url') . '/harga-bahan');
         } catch (\Throwable $e) {
-            $response = null;   // supplier mati 
+            $response = null;   
         }
 
-        // Supplier mati,harga lama tetap dipakai
-        if (! $response || $response->failed()) {
-            $terakhir = Bahan::max('harga_diperbarui_pada');
+       if (! $response || $response->failed()) {
+    $terakhir = Bahan::max('harga_diperbarui_pada');
 
-            Notification::make()
-                ->title('Supplier tidak dapat dihubungi atau API key ditolak')
-                ->body('Harga tetap memakai harga terakhir ('
-                    . ($terakhir ? 'diperbarui ' . Carbon::parse($terakhir)->format('d M Y H:i') : 'belum pernah diperbarui') . ').')
-                ->danger()
-                ->send();
-            return;
-        }
+    if ($terakhir) {
+        $tanggal = Carbon::parse($terakhir)->format('d M Y H:i');
+        $keterangan = 'diperbarui ' . $tanggal;
+    } else {
+        $keterangan = 'belum pernah diperbarui';
+    }
 
-        // Cocokkan nama tanpa membedakan huruf besar/kecil dan spasi
+    Notification::make()
+        ->title('Supplier tidak dapat dihubungi')
+        ->body('Harga tetap memakai harga terakhir (' . $keterangan . ').')
+        ->danger()
+        ->send();
+    return;
+}
+
         $bahan = Bahan::all()->keyBy(fn ($b) => Bahan::kunci($b->nama_bahan));
         $diperbarui = 0;
 

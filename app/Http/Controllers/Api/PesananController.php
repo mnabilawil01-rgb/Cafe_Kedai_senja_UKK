@@ -9,7 +9,6 @@ use Illuminate\Http\Request;
 
 class PesananController extends Controller
 {
-    // Buat pesanan. Aturan stok, satu pesanan Baru, dan hitungan struk ada di Pesanan::buat().
     public function store(Request $request)
     {
         $data = $request->validate([
@@ -27,17 +26,16 @@ class PesananController extends Controller
                 $data['items'],
                 $data['no_meja'],
                 $data['metode_pembayaran'],
-                null,                    // tidak ada kasir, pesanan dari pelanggan
+                null,                    
                 $request->user()->id
             );
         } catch (Exception $e) {
-            return response()->json(['message' => $e->getMessage()], 422);   // mis. "Stok kurang: Susu UHT ..."
+            return response()->json(['message' => $e->getMessage()], 422);  
         }
 
         return response()->json($this->struk($pesanan), 201);
     }
 
-    // Hanya pesanan milik pelanggan yang login
     public function index(Request $request)
     {
         $daftar = Pesanan::with('detail.menu')
@@ -48,7 +46,6 @@ class PesananController extends Controller
         return $daftar->map(fn ($pesanan) => $this->struk($pesanan));
     }
 
-    // Pesanan orang lain tidak ditemukan (404)
     public function show(Request $request, int $id)
     {
         $pesanan = Pesanan::with('detail.menu')

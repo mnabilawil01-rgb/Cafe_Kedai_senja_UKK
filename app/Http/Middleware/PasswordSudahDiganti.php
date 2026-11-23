@@ -6,7 +6,6 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-// Selama masih memakai password sementara dari kasir, pelanggan hanya boleh mengganti password
 class PasswordSudahDiganti
 {
     public function handle(Request $request, Closure $next): Response

@@ -14,7 +14,7 @@ class BahanForm
             TextInput::make('nama_bahan')
                 ->label('Nama Bahan')
                 ->required()
-                ->unique(ignoreRecord: true), // mencegah nama ganda
+                ->unique(ignoreRecord: true), 
 
             Select::make('satuan')
                 ->label('Satuan Dasar')

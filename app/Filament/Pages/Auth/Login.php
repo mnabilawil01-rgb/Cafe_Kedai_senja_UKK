@@ -8,7 +8,6 @@ use Illuminate\Validation\ValidationException;
 
 class Login extends BaseLogin
 {
-    // Field email diganti menjadi username
     protected function getEmailFormComponent(): TextInput
     {
         return TextInput::make('username')
@@ -19,7 +18,6 @@ class Login extends BaseLogin
             ->extraInputAttributes(['tabindex' => 1]);
     }
 
-    // Kredensial yang dikirim ke Auth::attempt()
     protected function getCredentialsFromFormData(array $data): array
     {
         return [
@@ -28,7 +26,6 @@ class Login extends BaseLogin
         ];
     }
 
-    // Pesan gagal login ditempelkan ke field username (bukan email)
     protected function throwFailureValidationException(): never
     {
         throw ValidationException::withMessages([

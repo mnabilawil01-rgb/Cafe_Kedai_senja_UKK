@@ -18,7 +18,6 @@ class ResetPasswordPelanggan extends Page
     public string $cari = '';
     public string $passwordSementara = '';
 
-    // Hanya kasir
     public static function canAccess(): bool
     {
         return auth()->user()?->role === 'kasir';
@@ -48,7 +47,6 @@ class ResetPasswordPelanggan extends Page
 
         $pelanggan = User::where('role', 'pelanggan')->findOrFail($id);
 
-        // wajib ganti password saat login berikutnya
         $pelanggan->update([
             'password' => $this->passwordSementara,
             'must_change_password' => true,

@@ -38,8 +38,7 @@ class ListReseps extends ListRecords
                 ->action(fn (array $data) => $this->imporResep($data['berkas'])),
         ];
     }
-
-    // Impor resep.csv. 
+ 
     private function imporResep(string $berkas): void
     {
         $baris = Bahan::bacaCsv($berkas);
@@ -58,7 +57,7 @@ class ListReseps extends ListRecords
             $bahan = $this->cariBahan($d['nama_bahan'], $semuaBahan);
 
             if (! $menu || ! $bahan || ! is_numeric($d['takaran'])) {
-                Log::warning('resep.csv baris ' . ($no + 2) . ': dilewati (menu/bahan tidak ditemukan atau takaran tidak valid)');
+                Log::warning('resep.csv baris ' . ($no + 2) . ': menu ataubahan tidak ditemukan atau takaran bukan angka');
                 $dilewati++;
                 continue;
             }
@@ -69,7 +68,6 @@ class ListReseps extends ListRecords
                 continue;
             }
 
-            // takaran dalam kg/liter diubah ke g/ml
             $pengali = in_array(strtolower($d['satuan']), ['kg', 'liter']) ? 1000 : 1;
 
             Resep::create([
@@ -83,7 +81,6 @@ class ListReseps extends ListRecords
         Notification::make()->title("Impor selesai: $masuk resep masuk, $dilewati dilewati")->success()->send();
     }
 
-    // Mencari bahan yang namanya paling mirip
 private function cariBahan(string $nama, $semuaBahan): ?Bahan
 {
     $terbaik = null;

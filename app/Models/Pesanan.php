@@ -33,7 +33,6 @@ class Pesanan extends Model
         return ['tanggal' => 'datetime'];
     }
 
-    // Auto-generate Kode Pesanan (Contoh: ABC-123)
     protected static function booted(): void
     {
         static::creating(function ($pesanan) {
@@ -49,7 +48,6 @@ class Pesanan extends Model
         });
     }
 
-    // --- RELASI ---
     public function kasir(): BelongsTo
     {
         return $this->belongsTo(User::class, 'kasir_id');
@@ -70,7 +68,6 @@ class Pesanan extends Model
         return $this->detail();
     }
 
-    // TRANSAKSI
     public static function buat(array $items, int $noMeja, string $metode, ?int $kasirId = null, ?int $pelangganId = null): self
     {
         if ($noMeja < 1 || $noMeja > 10) throw new Exception('Nomor meja harus 1 sampai 10.');
@@ -108,7 +105,6 @@ class Pesanan extends Model
                 ];
             }
 
-            // Cek ketersediaan stok bahan baku
             $kurang = [];
             foreach ($kebutuhan as $bahanId => $butuh) {
                 $bahan = Bahan::find($bahanId);
@@ -118,7 +114,6 @@ class Pesanan extends Model
             }
             if (!empty($kurang)) throw new Exception('Stok kurang: ' . implode(', ', $kurang));
 
-            // Perhitungan Service (5%) & Pajak (10%)
             $service = round($subtotal * 0.05, 2);
             $pajak = round(($subtotal + $service) * 0.10, 2);
 
@@ -137,7 +132,6 @@ class Pesanan extends Model
 
             $pesanan->detail()->createMany($detail);
 
-            // Potong stok bahan baku
             foreach ($kebutuhan as $bahanId => $butuh) {
                 Bahan::where('id', $bahanId)->decrement('stok', $butuh);
             }

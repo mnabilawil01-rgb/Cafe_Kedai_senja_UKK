@@ -20,11 +20,9 @@ class ListPesanans extends ListRecords
         ];
     }
 
-    //membedakan pesanan
     public function getTabs(): array
     {
         return [
-            // Pesanan
             'aktif' => Tab::make('Aktif')
                 ->badge(Pesanan::whereIn('status', ['Baru', 'Diproses'])->count())
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereIn('status', ['Baru', 'Diproses'])),

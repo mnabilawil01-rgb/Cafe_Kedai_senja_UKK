@@ -69,7 +69,6 @@ class MenuResource extends Resource
                     })
                     ->getStateUsing(fn (Menu $record) => $record->statusStok()),
 
-                // HPP dan margin
                 Tables\Columns\TextColumn::make('hpp_nilai')
                     ->label('HPP')
                     ->money('IDR')
@@ -84,7 +83,6 @@ class MenuResource extends Resource
                     ->visible(fn () => auth()->user()?->role === 'manajer'),
             ])
             ->recordActions([
-                // Tombol Edit hanya tampil untuk manajer
                 EditAction::make()
                     ->visible(fn (Menu $record) => MenuResource::canEdit($record)),
             ]);

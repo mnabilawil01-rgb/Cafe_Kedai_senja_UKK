@@ -39,8 +39,6 @@ class Laporan extends Page
         ];
     }
 
-    // Penjualan per menu pada periode terpilih. Pesanan dibatalkan tidak dihitung.
-    // Angka diambil dari detail pesanan (harga saat transaksi), bukan dari harga menu sekarang.
     private function dataPenjualan()
     {
         return DB::table('detail_pesanan')

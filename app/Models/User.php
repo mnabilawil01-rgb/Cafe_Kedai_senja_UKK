@@ -31,8 +31,6 @@ class User extends Authenticatable implements FilamentUser, HasName
         return $this->username ?? $this->no_hp ?? '';
     }
 
-    // Satu panel ('admin'): hanya manajer dan kasir yang boleh masuk.
-    // Pembatasan menu per peran ada di tiap Resource (canViewAny).
     public function canAccessPanel(Panel $panel): bool
     {
         return in_array($this->role, ['manajer', 'kasir']);

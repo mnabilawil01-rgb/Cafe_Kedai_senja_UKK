@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
-    // Daftar sendiri. Aturan no HP: hanya angka, 10 sampai 15 digit, tidak boleh sama dengan akun lain.
     public function register(Request $request)
     {
         $request->validate([
